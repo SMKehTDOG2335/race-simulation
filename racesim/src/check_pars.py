@@ -22,13 +22,15 @@ def check_pars(sim_opts: dict, pars_in: dict) -> None:
         print("INFO: FCY phases for the race simulation were set as follows:",
               pars_in["event_pars"]["fcy_data"]["phases"])
 
-    if pars_in["event_pars"]["fcy_data"]["phases"]:
+    fcy_data = pars_in["event_pars"]["fcy_data"]
+    if fcy_data["phases"]:
+        domain = fcy_data["domain"]
         # check domain type
-        if pars_in["event_pars"]["fcy_data"]["domain"] not in ['progress', 'time']:
+        if domain not in ['progress', 'time']:
             raise RuntimeError("Unknown FCY domain type!")
 
         # check FCY phases for valid values and type
-        for cur_phase in pars_in["event_pars"]["fcy_data"]["phases"]:
+        for cur_phase in fcy_data["phases"]:
             # check if phase information is complete
             if not len(cur_phase) == 5:
                 raise RuntimeError("A FCY phase must contain 5 entries: [start, end, type, SC delay, SC duration]. The"
@@ -37,7 +39,7 @@ def check_pars(sim_opts: dict, pars_in: dict) -> None:
             # check start and end race progress of FCY phases
             if not cur_phase[0] < cur_phase[1] \
                     or cur_phase[0] < 0.0 \
-                    or (pars_in["event_pars"]["fcy_data"]["domain"] == 'progress'
+                    or (domain == 'progress'
                         and cur_phase[1] > pars_in["race_pars"]["tot_no_laps"]):
                 raise RuntimeError("Start and end of a FCY phase is unreasonable!")
 
@@ -45,20 +47,17 @@ def check_pars(sim_opts: dict, pars_in: dict) -> None:
             if cur_phase[2] not in ["SC", "VSC"]:
                 raise RuntimeError("Unknown FCY phase type!")
 
-            # check SC delay
-            if pars_in["event_pars"]["fcy_data"]["domain"] == 'progress' and cur_phase[3] is not None:
-                raise RuntimeError("SC delay information must only be given if domain is time!")
-            elif pars_in["event_pars"]["fcy_data"]["domain"] == 'time' and cur_phase[3] is None:
-                raise RuntimeError("SC delay information must be given if domain is time!")
-            elif pars_in["event_pars"]["fcy_data"]["domain"] == 'time' and not 0.0 <= cur_phase[3] <= 100.0:
-                raise RuntimeError("SC delay seems not to have a valid length!")
+            sc_delay, sc_duration = cur_phase[3:]
+            if domain != 'time' or cur_phase[2] != 'SC':
+                if sc_delay is not None or sc_duration is not None:
+                    raise RuntimeError("SC delay and duration must be null except for an SC phase in the time domain!")
+                continue
 
-            # check SC duration
-            if pars_in["event_pars"]["fcy_data"]["domain"] == 'progress' and cur_phase[4] is not None:
-                raise RuntimeError("SC duration information must only be given if domain is time!")
-            elif pars_in["event_pars"]["fcy_data"]["domain"] == 'time' and cur_phase[4] is None:
-                raise RuntimeError("SC duration information must be given if domain is time!")
-            elif pars_in["event_pars"]["fcy_data"]["domain"] == 'time' and not 2 <= cur_phase[4] <= 10:
+            if sc_delay is None or sc_duration is None:
+                raise RuntimeError("SC delay and duration must be given for an SC phase in the time domain!")
+            if not 0.0 <= sc_delay <= 100.0:
+                raise RuntimeError("SC delay seems not to have a valid length!")
+            if not 2 <= sc_duration <= 10:
                 raise RuntimeError("SC duration seems not to have a valid length!")
 
     if sim_opts["use_print"]:

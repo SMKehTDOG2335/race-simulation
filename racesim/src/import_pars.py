@@ -41,19 +41,18 @@ def import_pars(use_print: bool, use_vse: bool, race_pars_file: str, mcs_pars_fi
         pars_in["track_pars"]["t_drseffect"] = -0.1
 
     # perform sorting of FCY phases and retirements --------------------------------------------------------------------
-    # check that we got a list of lists for FCY phases (further checks are performed later on)
-    if any(True if type(x) is not list else False for x in pars_in["event_pars"]["fcy_data"]["phases"]):
-        raise TypeError("FCY phases must be a list of lists!")
+    # Null disables the event type. An empty list lets the simulator generate random events.
+    fcy_phases = pars_in["event_pars"]["fcy_data"]["phases"]
+    if fcy_phases is not None:
+        if not isinstance(fcy_phases, list) or any(not isinstance(phase, list) for phase in fcy_phases):
+            raise TypeError("FCY phases must be a list of lists or null!")
+        fcy_phases.sort(key=lambda phase: phase[0])
 
-    # sort FCY phases by start
-    pars_in["event_pars"]["fcy_data"]["phases"].sort(key=lambda x: x[0])
-
-    # check that we got a list of lists for retirements (further checks are performed later on)
-    if any(True if type(x) is not list else False for x in pars_in["event_pars"]["retire_data"]["retirements"]):
-        raise TypeError("Retirement data must be a list of lists!")
-
-    # sort retirements by start
-    pars_in["event_pars"]["retire_data"]["retirements"].sort(key=lambda x: x[1])
+    retirements = pars_in["event_pars"]["retire_data"]["retirements"]
+    if retirements is not None:
+        if not isinstance(retirements, list) or any(not isinstance(retirement, list) for retirement in retirements):
+            raise TypeError("Retirement data must be a list of lists or null!")
+        retirements.sort(key=lambda retirement: retirement[1])
 
     # ------------------------------------------------------------------------------------------------------------------
     # MCS PARAMETER FILE -----------------------------------------------------------------------------------------------
