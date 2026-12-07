@@ -20,7 +20,6 @@ an hour. Currently, the process is not parallelized and, thus, uses only a singl
 import machine_learning_rl_training
 import os
 import pickle
-import shutil
 import numpy as np
 import tensorflow as tf
 from tf_agents.environments import tf_py_environment
@@ -291,36 +290,32 @@ for _ in range(num_iterations):
 # set paths
 repo_path_ = os.path.dirname(os.path.abspath(__file__))
 output_path_ = os.path.join(repo_path_, 'machine_learning_rl_training', 'output')
-tmp_path_ = os.path.join(output_path_, 'tmp')
 
 # create folders if not existing
 os.makedirs(output_path_, exist_ok=True)
-os.makedirs(tmp_path_, exist_ok=True)
 
 # set file paths
-tmp_file_path_ = os.path.join(tmp_path_, 'q_network_tmp')
 preprocessor_file_path_ = os.path.join(output_path_, "preprocessor_reinforcement_%s.pkl" % race)
 qnet_file_path_ = os.path.join(output_path_, "nn_reinforcement_%s.tflite" % race)
 
-# save preprocessor
+# The simulator sends one observation at a time and only needs the action scores.
+observation_spec = train_tf_env.observation_spec()
+observation_input = tf.TensorSpec(shape=(1,) + tuple(observation_spec.shape), dtype=observation_spec.dtype)
+
+
+@tf.function(input_signature=[observation_input])
+def predict_q_values(observation):
+    q_values, _ = agent._target_q_network(observation)
+    return q_values
+
+
+converter = tf.lite.TFLiteConverter.from_concrete_functions([predict_q_values.get_concrete_function()])
+tflite_q_net = converter.convert()
+
+# save preprocessor and TF lite model after conversion succeeds
 with open(preprocessor_file_path_, "wb") as fh:
     pickle.dump(train_py_env.cat_preprocessor, fh)
 
-# DQN must be save and loaded once such that the conversion to TF lite works
-agent._target_q_network.save_weights(tmp_file_path_)
-q_net = q_network.QNetwork(input_tensor_spec=train_tf_env.observation_spec(),
-                           action_spec=train_tf_env.action_spec(),
-                           fc_layer_params=fc_layer_params)
-q_net.load_weights(tmp_file_path_)
-time_step = eval_tf_env.reset()
-q_net(time_step.observation)
-shutil.rmtree(tmp_path_)  # delete tmp_path_ again
-
-# convert to TF lite model
-converter = tf.lite.TFLiteConverter.from_keras_model(q_net)
-tflite_q_net = converter.convert()
-
-# save TF lite model
 with open(qnet_file_path_, 'wb') as fh:
     fh.write(tflite_q_net)
 
